@@ -17,43 +17,56 @@ import BlogCard, { BlogPost } from "./BlogCard";
 }
 */
 
-const posts: BlogPost[] = [
-  {
-    id: "1",
-    slug: "top-10-tips-writing-winning-personal-statement",
-    category: "GUIDE",
-    categoryColor: "text-primary",
-    title: "Top 10 Tips for Writing a Winning Personal Statement",
-    desc: "Crafting a compelling essay is key to standing out. Here's how to tell your story effectively.",
-    image: "/images/post1.png",
-    readTime: "5 min read",
-    tags: ["admissions", "essays"],
-  },
-  {
-    id: "2",
-    slug: "navigating-fafsa-step-by-step-tutorial",
-    category: "FINANCIAL AID",
-    categoryColor: "text-accent",
-    title: "Navigating the FAFSA: A Step-by-Step Tutorial",
-    desc: "Don't leave money on the table. We break down the financial aid process simply.",
-    image: "/images/post2.png",
-    readTime: "8 min read",
-    tags: ["finance", "scholarships"],
-  },
-  {
-    id: "3",
-    slug: "choosing-right-campus-culture",
-    category: "CAMPUS LIFE",
-    categoryColor: "text-primary",
-    title: "Choosing the Right Campus Culture for You",
-    desc: "Big city or college town? Understand how environment impacts your college success.",
-    image: "/images/post3.png",
-    readTime: "6 min read",
-    tags: ["campus", "lifestyle"],
-  },
-];
+// const posts: BlogPost[] = [
+//   {
+//     id: "1",
+//     slug: "top-10-tips-writing-winning-personal-statement",
+//     category: "GUIDE",
+//     categoryColor: "text-primary",
+//     title: "Top 10 Tips for Writing a Winning Personal Statement",
+//     desc: "Crafting a compelling essay is key to standing out. Here's how to tell your story effectively.",
+//     image: "/images/post1.png",
+//     readTime: "5 min read",
+//     tags: ["admissions", "essays"],
+//   },
+//   {
+//     id: "2",
+//     slug: "navigating-fafsa-step-by-step-tutorial",
+//     category: "FINANCIAL AID",
+//     categoryColor: "text-accent",
+//     title: "Navigating the FAFSA: A Step-by-Step Tutorial",
+//     desc: "Don't leave money on the table. We break down the financial aid process simply.",
+//     image: "/images/post2.png",
+//     readTime: "8 min read",
+//     tags: ["finance", "scholarships"],
+//   },
+//   {
+//     id: "3",
+//     slug: "choosing-right-campus-culture",
+//     category: "CAMPUS LIFE",
+//     categoryColor: "text-primary",
+//     title: "Choosing the Right Campus Culture for You",
+//     desc: "Big city or college town? Understand how environment impacts your college success.",
+//     image: "/images/post3.png",
+//     readTime: "6 min read",
+//     tags: ["campus", "lifestyle"],
+//   },
+// ];
 
 export default function LatestInsights() {
+  const [posts, setPosts] = React.useState<BlogPost[]>([]);
+
+  React.useEffect(() => {
+    fetch("/api/blogs")
+      .then((res) => res.json())
+      .then((data) => {
+        setPosts(Array.isArray(data.blogs) ? data.blogs.slice(0, 6) : []);
+      }
+      )
+      .catch((error) => {
+        console.error("Error fetching blog posts:", error);
+      });
+  }, []);
   return (
     <section className="max-w-7xl mx-auto px-4 py-16">
       {/* Header */}

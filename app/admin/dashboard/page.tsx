@@ -1,7 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
+
+// Utility function to convert title to slug
+const slugify = (text: string): string => {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/--+/g, '-');
+};
 import { SectionCards } from "@/components/section-cards";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -14,6 +24,23 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ca } from "zod/v4/locales";
+// type Blog = {
+//   _id: string;
+//   title: string;
+//   author: string;
+//   status: "Published" | "Draft";
+//   date: string;
+//   content: string;
+//   category: string;
+//   tags: string[];
+//   views: number;
+//   likes: number;
+//   comments: number;
+//   image: string;
+//   excerpt: string;
+// };
+
 
 export default function Page() {
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -113,41 +140,58 @@ function DashboardContent() {
     </>
   );
 }
+type Blog = {
+  _id: string;
+  title: string;
+  slug: string;
+  body: string;
+  image?: string;
+  created_at: string;
+  is_published: boolean;
+  created_by: string;
+};
+const getToken = () => {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("token");
+};
 
 // Blog Management Component
 function BlogManagement() {
-  const [blogs, setBlogs] = useState<any[]>([
-    {
-      id: 1,
-      title: "Study Abroad Guide 2024",
-      author: "Admin",
-      status: "Published",
-      date: "2024-01-15",
-      content: "A comprehensive guide for students planning to study abroad in 2024. This guide covers everything from choosing the right university to visa applications and financial planning.",
-      category: "Study Abroad",
-      tags: ["Study Abroad", "Guide", "2024", "Universities"],
-      views: 1250,
-      likes: 45,
-      comments: 12,
-      image: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800",
-      excerpt: "Everything you need to know about studying abroad in 2024"
-    },
-    {
-      id: 2,
-      title: "Top Universities in USA",
-      author: "Admin",
-      status: "Draft",
-      date: "2024-01-10",
-      content: "Discover the top universities in the United States for international students. Learn about admission requirements, tuition fees, and campus life.",
-      category: "University Rankings",
-      tags: ["USA", "Universities", "Rankings", "Education"],
-      views: 890,
-      likes: 32,
-      comments: 8,
-      image: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800",
-      excerpt: "Best universities in the United States for international students"
-    },
-  ]);
+  // const [blogs, setBlogs] = useState<any[]>([]);
+  const [blogs, setBlogs] = useState<Blog[]>([]);
+
+  // const [blogs, setBlogs] = useState<any[]>([
+  //   {
+  //     id: 1,
+  //     title: "Study Abroad Guide 2024",
+  //     author: "Admin",
+  //     status: "Published",
+  //     date: "2024-01-15",
+  //     content: "A comprehensive guide for students planning to study abroad in 2024. This guide covers everything from choosing the right university to visa applications and financial planning.",
+  //     category: "Study Abroad",
+  //     tags: ["Study Abroad", "Guide", "2024", "Universities"],
+  //     views: 1250,
+  //     likes: 45,
+  //     comments: 12,
+  //     image: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800",
+  //     excerpt: "Everything you need to know about studying abroad in 2024"
+  //   },
+  //   {
+  //     id: 2,
+  //     title: "Top Universities in USA",
+  //     author: "Admin",
+  //     status: "Draft",
+  //     date: "2024-01-10",
+  //     content: "Discover the top universities in the United States for international students. Learn about admission requirements, tuition fees, and campus life.",
+  //     category: "University Rankings",
+  //     tags: ["USA", "Universities", "Rankings", "Education"],
+  //     views: 890,
+  //     likes: 32,
+  //     comments: 8,
+  //     image: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800",
+  //     excerpt: "Best universities in the United States for international students"
+  //   },
+  // ]);
   const [isAddingBlog, setIsAddingBlog] = useState(false);
   const [newBlog, setNewBlog] = useState({ title: "", content: "", category: "" });
   const [editingBlog, setEditingBlog] = useState<number | null>(null);
@@ -155,28 +199,76 @@ function BlogManagement() {
   const [editBlogData, setEditBlogData] = useState({ title: "", content: "", category: "" });
   const [viewingBlog, setViewingBlog] = useState<any | null>(null);
   const [isViewing, setIsViewing] = useState(false);
+useEffect(() => {
+ const fetchBlogs = async () => {
+  const token = getToken();
 
-  const handleAddBlog = () => {
-    if (newBlog.title && newBlog.content) {
-      setBlogs([...blogs, {
-        id: blogs.length + 1,
-        title: newBlog.title,
-        author: "Admin",
-        status: "Draft",
-        date: new Date().toISOString().split('T')[0],
-        content: newBlog.content,
-        category: newBlog.category || "General",
-        tags: [],
-        views: 0,
-        likes: 0,
-        comments: 0,
-        image: "https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?w=800",
-        excerpt: newBlog.content.substring(0, 100) + "..."
-      }]);
-      setNewBlog({ title: "", content: "", category: "" });
-      setIsAddingBlog(false);
+  if (!token) {
+    console.error("No auth token found");
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/blogs", {
+      headers: {
+        Authorization: `Bearer ${token}`, // ✅ REQUIRED
+      },
+    });
+
+    const data = await res.json();
+    setBlogs(Array.isArray(data.blogs) ? data.blogs : []);
+  } catch (error) {
+    console.error("Failed to fetch blogs", error);
+    setBlogs([]);
+  }
+};
+
+
+  fetchBlogs();
+}, []);
+const handleAddBlog = async () => {
+  if (!newBlog.title || !newBlog.content) return;
+
+  const token = getToken();
+  if (!token) {
+    alert("Login required");
+    return;
+  }
+
+  try {
+    const payload = {
+      title: newBlog.title,
+      slug: slugify(newBlog.title),
+      body: newBlog.content,
+      image: "https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?w=800",
+    };
+
+    const res = await fetch("/api/blogs", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`, // ✅ REQUIRED
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.message || "Failed to create blog");
+      return;
     }
-  };
+
+    setBlogs((prev) => [data.blog, ...prev]);
+    setNewBlog({ title: "", content: "", category: "" });
+    setIsAddingBlog(false);
+  } catch (error) {
+    console.error("Create blog error:", error);
+  }
+};
+
+
+
 
   const handleEditClick = (blog: { id: number; title: string; content?: string; category?: string }) => {
     setEditBlogData({
@@ -188,16 +280,16 @@ function BlogManagement() {
     setIsEditing(true);
   };
 
-  const handleUpdateBlog = () => {
-    setBlogs(blogs.map(blog =>
-      blog.id === editingBlog
-        ? { ...blog, ...editBlogData }
-        : blog
-    ));
-    setIsEditing(false);
-    setEditingBlog(null);
-    setEditBlogData({ title: "", content: "", category: "" });
-  };
+  // const handleUpdateBlog = () => {
+  //   setBlogs(blogs.map(blog =>
+  //     blog._id === editingBlog
+  //       ? { ...blog, ...editBlogData }
+  //       : blog
+  //   ));
+  //   setIsEditing(false);
+  //   setEditingBlog(null);
+  //   setEditBlogData({ title: "", content: "", category: "" });
+  // };
 
   const handleCancelEdit = () => {
     setIsEditing(false);
@@ -287,218 +379,15 @@ function BlogManagement() {
         )}
 
         <div className="space-y-4">
-          {blogs.map((blog) => (
-            <div key={blog.id} className="bg-gray-50 rounded-lg p-4">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <h3 className="font-semibold text-lg text-gray-900">{blog.title}</h3>
-                  <p className="text-sm text-gray-600">By {blog.author} • {blog.date}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${blog.status === 'Published'
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-yellow-100 text-yellow-800'
-                    }`}>
-                    {blog.status}
-                  </span>
-                  <Dialog open={isViewing && viewingBlog?.id === blog.id} onOpenChange={(open) => !open && setIsViewing(false)}>
-                    <DialogTrigger asChild>
-                      <button
-                        onClick={() => {
-                          setViewingBlog(blog);
-                          setIsViewing(true);
-                        }}
-                        className="p-2 text-gray-600 hover:text-blue-600 transition-colors"
-                        title="View Blog Details"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[700px]">
-                      <DialogHeader>
-                        <DialogTitle>Blog Details</DialogTitle>
-                      </DialogHeader>
-                      <div className="py-4">
-                        {viewingBlog && (
-                          <div className="space-y-6">
-                            {/* Blog Header */}
-                            <div className="flex items-start gap-4">
-                              <img
-                                src={viewingBlog.image}
-                                alt={viewingBlog.title}
-                                className="w-20 h-20 rounded-lg object-cover"
-                              />
-                              <div className="flex-1">
-                                <h3 className="text-xl font-bold text-gray-900 mb-2">{viewingBlog.title}</h3>
-                                <p className="text-gray-600 mb-2">{viewingBlog.excerpt}</p>
-                                <div className="flex items-center gap-4 text-sm text-gray-500">
-                                  <span>By {viewingBlog.author}</span>
-                                  <span>•</span>
-                                  <span>{viewingBlog.date}</span>
-                                  <span>•</span>
-                                  <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
-                                    {viewingBlog.category}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
+         {blogs.map((blog) => (
+  <div key={blog._id} className="bg-gray-50 rounded-lg p-4">
+    <h3 className="font-semibold">{blog.title}</h3>
+    <p className="text-sm text-gray-600">
+      {new Date(blog.created_at).toDateString()}
+    </p>
+  </div>
+))}
 
-                            {/* Stats Grid */}
-                            {/* <div className="grid grid-cols-3 gap-4">
-                              <div className="bg-blue-50 p-4 rounded-lg text-center">
-                                <div className="flex items-center justify-center gap-2 mb-2">
-                                  <Eye className="w-5 h-5 text-blue-600" />
-                                  <span className="text-sm font-medium text-blue-900">Views</span>
-                                </div>
-                                <p className="text-2xl font-bold text-blue-900">{viewingBlog.views}</p>
-                              </div>
-                              
-                              <div className="bg-red-50 p-4 rounded-lg text-center">
-                                <div className="flex items-center justify-center gap-2 mb-2">
-                                  <Heart className="w-5 h-5 text-red-600" />
-                                  <span className="text-sm font-medium text-red-900">Likes</span>
-                                </div>
-                                <p className="text-2xl font-bold text-red-900">{viewingBlog.likes}</p>
-                              </div>
-
-                              <div className="bg-green-50 p-4 rounded-lg text-center">
-                                <div className="flex items-center justify-center gap-2 mb-2">
-                                  <MessageCircle className="w-5 h-5 text-green-600" />
-                                  <span className="text-sm font-medium text-green-900">Comments</span>
-                                </div>
-                                <p className="text-2xl font-bold text-green-900">{viewingBlog.comments}</p>
-                              </div>
-                            </div> */}
-
-                            {/* Tags */}
-                            <div className="bg-gray-50 p-4 rounded-lg">
-                              <div className="flex items-center gap-2 mb-2">
-                                <Tag className="w-4 h-4 text-gray-600" />
-                                <span className="text-sm font-medium text-gray-900">Tags</span>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {viewingBlog.tags.map((tag: string, index: number) => (
-                                  <span key={index} className="bg-gray-200 text-gray-700 px-3 py-1 rounded-full text-sm">
-                                    {tag}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Content */}
-                            <div className="bg-gray-50 p-4 rounded-lg">
-                              <div className="flex items-center gap-2 mb-2">
-                                <FileText className="w-4 h-4 text-gray-600" />
-                                <span className="text-sm font-medium text-gray-900">Content</span>
-                              </div>
-                              <p className="text-gray-700 leading-relaxed">{viewingBlog.content}</p>
-                            </div>
-
-                            {/* Status */}
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-medium text-gray-900">Status:</span>
-                                <span className={`px-3 py-1 rounded-full text-sm font-medium ${viewingBlog.status === 'Published'
-                                    ? 'bg-green-100 text-green-800'
-                                    : 'bg-yellow-100 text-yellow-800'
-                                  }`}>
-                                  {viewingBlog.status}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                      <DialogFooter>
-                        <button
-                          onClick={() => setIsViewing(false)}
-                          className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
-                        >
-                          Close
-                        </button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                  <Dialog open={isEditing && editingBlog === blog.id} onOpenChange={(open) => !open && handleCancelEdit()}>
-                    <DialogTrigger asChild>
-                      <button
-                        onClick={() => handleEditClick(blog)}
-                        className="p-2 text-gray-600 hover:text-blue-600 transition-colors"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[500px]">
-                      <DialogHeader>
-                        <DialogTitle>Edit Blog</DialogTitle>
-                      </DialogHeader>
-                      <div className="space-y-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label htmlFor="edit-blog-title" className="block text-sm font-medium text-gray-700 mb-1">Title</label>
-                            <input
-                              type="text"
-                              id="edit-blog-title"
-                              value={editBlogData.title}
-                              onChange={(e) => setEditBlogData({ ...editBlogData, title: e.target.value })}
-                              placeholder="Enter blog title"
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                          </div>
-                          <div>
-                            <label htmlFor="edit-blog-category" className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                            <select
-                              id="edit-blog-category"
-                              value={editBlogData.category}
-                              onChange={(e) => setEditBlogData({ ...editBlogData, category: e.target.value })}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            >
-                              <option value="">Select category</option>
-                              <option value="study-abroad">Study Abroad</option>
-                              <option value="university">University</option>
-                              <option value="exam">Exam</option>
-                              <option value="career">Career</option>
-                            </select>
-                          </div>
-                        </div>
-                        <div>
-                          <label htmlFor="edit-blog-content" className="block text-sm font-medium text-gray-700 mb-1">Content</label>
-                          <textarea
-                            id="edit-blog-content"
-                            value={editBlogData.content}
-                            onChange={(e) => setEditBlogData({ ...editBlogData, content: e.target.value })}
-                            placeholder="Enter blog content"
-                            rows={4}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-                          />
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <button
-                          onClick={handleUpdateBlog}
-                          className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
-                        >
-                          <Save className="w-4 h-4" />
-                          Update Blog
-                        </button>
-                        <button
-                          onClick={handleCancelEdit}
-                          className="flex items-center gap-2 bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors"
-                        >
-                          <X className="w-4 h-4" />
-                          Cancel
-                        </button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-
-                  <button className="p-2 text-gray-600 hover:text-red-600 transition-colors">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     </div>
@@ -507,53 +396,54 @@ function BlogManagement() {
 
 // College Management Component
 function CollegeManagement() {
-  const [colleges, setColleges] = useState<any[]>([
-    {
-      id: 1,
-      name: "Harvard University",
-      location: "USA",
-      type: "Private",
-      status: "Active",
-      description: "Harvard University is a private Ivy League research university in Cambridge, Massachusetts, established in 1636.",
-      established: "1636",
-      students: "20,000+",
-      website: "https://harvard.edu",
-      logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Harvard_shield_wreath.svg/1200px-Harvard_shield_wreath.svg.png",
-      ranking: "#1",
-      tuition: "$54,269",
-      acceptanceRate: "4.6%"
-    },
-    {
-      id: 2,
-      name: "Oxford University",
-      location: "UK",
-      type: "Public",
-      status: "Active",
-      description: "The University of Oxford is a collegiate research university in Oxford, England, established in 1096.",
-      established: "1096",
-      students: "24,000+",
-      website: "https://ox.ac.uk",
-      logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Oxford_University_Coat_of_Arms.svg/1200px-Oxford_University_Coat_of_Arms.svg.png",
-      ranking: "#2",
-      tuition: "£9,250",
-      acceptanceRate: "17.5%"
-    },
-    {
-      id: 3,
-      name: "Stanford University",
-      location: "USA",
-      type: "Private",
-      status: "Active",
-      description: "Stanford University is a private research university in Stanford, California, established in 1885.",
-      established: "1885",
-      students: "17,000+",
-      website: "https://stanford.edu",
-      logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Stanford_Cardinal_logo.svg/1200px-Stanford_Cardinal_logo.svg.png",
-      ranking: "#3",
-      tuition: "$56,169",
-      acceptanceRate: "4.3%"
-    },
-  ]);
+  const [colleges, setColleges] = useState<any[]>([]);
+  // const [colleges, setColleges] = useState<any[]>([
+  //   {
+  //     id: 1,
+  //     name: "Harvard University",
+  //     location: "USA",
+  //     type: "Private",
+  //     status: "Active",
+  //     description: "Harvard University is a private Ivy League research university in Cambridge, Massachusetts, established in 1636.",
+  //     established: "1636",
+  //     students: "20,000+",
+  //     website: "https://harvard.edu",
+  //     logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Harvard_shield_wreath.svg/1200px-Harvard_shield_wreath.svg.png",
+  //     ranking: "#1",
+  //     tuition: "$54,269",
+  //     acceptanceRate: "4.6%"
+  //   },
+  //   {
+  //     id: 2,
+  //     name: "Oxford University",
+  //     location: "UK",
+  //     type: "Public",
+  //     status: "Active",
+  //     description: "The University of Oxford is a collegiate research university in Oxford, England, established in 1096.",
+  //     established: "1096",
+  //     students: "24,000+",
+  //     website: "https://ox.ac.uk",
+  //     logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Oxford_University_Coat_of_Arms.svg/1200px-Oxford_University_Coat_of_Arms.svg.png",
+  //     ranking: "#2",
+  //     tuition: "£9,250",
+  //     acceptanceRate: "17.5%"
+  //   },
+  //   {
+  //     id: 3,
+  //     name: "Stanford University",
+  //     location: "USA",
+  //     type: "Private",
+  //     status: "Active",
+  //     description: "Stanford University is a private research university in Stanford, California, established in 1885.",
+  //     established: "1885",
+  //     students: "17,000+",
+  //     website: "https://stanford.edu",
+  //     logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Stanford_Cardinal_logo.svg/1200px-Stanford_Cardinal_logo.svg.png",
+  //     ranking: "#3",
+  //     tuition: "$56,169",
+  //     acceptanceRate: "4.3%"
+  //   },
+  // ]);
   const [isAddingCollege, setIsAddingCollege] = useState(false);
   const [newCollege, setNewCollege] = useState({ name: "", location: "", type: "", description: "" });
   const [editingCollege, setEditingCollege] = useState<number | null>(null);
@@ -561,7 +451,33 @@ function CollegeManagement() {
   const [editCollegeData, setEditCollegeData] = useState({ name: "", location: "", type: "", description: "" });
   const [viewingCollege, setViewingCollege] = useState<any | null>(null);
   const [isViewing, setIsViewing] = useState(false);
+  
 
+  useEffect(() => {
+    // Fetch colleges from API or database
+    const fetchColleges = async () => {
+        const token = getToken();
+
+  if (!token) {
+    console.error("No auth token found");
+    return;
+  }
+      try{
+
+        const res = await fetch("/api/colleges");
+        const data = await res.json();
+        setColleges(data.colleges);
+      }catch(error){
+        console.error("Failed to fetch colleges", error);
+      }
+
+      // const res = await fetch("/api/colleges");
+      // const data = await res.json();
+      // setColleges(data.colleges);
+    }
+    // For now, using static data
+    fetchColleges();
+  } , []);
   const handleAddCollege = () => {
     if (newCollege.name && newCollege.location) {
       setColleges([...colleges, {
@@ -946,47 +862,8 @@ function CollegeManagement() {
 
 // Exam Management Component
 function ExamManagement() {
-  const [exams, setExams] = useState<any[]>([
-    {
-      id: 1,
-      name: "SAT",
-      type: "Standardized Test",
-      status: "Active",
-      description: "The SAT is a standardized test widely used for college admissions in the United States.",
-      duration: "3 hours",
-      sections: "Reading, Writing & Language, Math (No Calculator), Math (Calculator)",
-      scoreRange: "400-1600",
-      fee: "$55",
-      website: "https://collegeboard.org/sat",
-      acceptedBy: "Most US colleges and universities"
-    },
-    {
-      id: 2,
-      name: "GRE",
-      type: "Graduate Test",
-      status: "Active",
-      description: "The Graduate Record Examination is a standardized test required for admission to many graduate schools.",
-      duration: "3 hours 45 minutes",
-      sections: "Analytical Writing, Verbal Reasoning, Quantitative Reasoning",
-      scoreRange: "260-340",
-      fee: "$220",
-      website: "https://ets.org/gre",
-      acceptedBy: "Graduate schools worldwide"
-    },
-    {
-      id: 3,
-      name: "IELTS",
-      type: "Language Test",
-      status: "Active",
-      description: "The International English Language Testing System is an international standardized test of English language proficiency.",
-      duration: "2 hours 45 minutes",
-      sections: "Listening, Reading, Writing, Speaking",
-      scoreRange: "0-9 bands",
-      fee: "$245",
-      website: "https://ielts.org",
-      acceptedBy: "Universities, employers, immigration authorities"
-    },
-  ]);
+  const [exams, setExams] = useState<any[]>([]);
+ 
   const [isAddingExam, setIsAddingExam] = useState(false);
   const [newExam, setNewExam] = useState({ name: "", type: "", description: "" });
   const [editingExam, setEditingExam] = useState<number | null>(null);
@@ -994,7 +871,27 @@ function ExamManagement() {
   const [editExamData, setEditExamData] = useState({ name: "", type: "", description: "" });
   const [viewingExam, setViewingExam] = useState<any | null>(null);
   const [isViewing, setIsViewing] = useState(false);
+  useEffect(() => {
+    // Fetch exams from API or database
+    const fetchExams = async () => {
+        const token = getToken();
+  if (!token) {
+    console.error("No auth token found");
+    return;
+  }
 
+      try{
+
+        const res = await fetch("/api/exams");
+        const data = await res.json();
+        setExams(data.exams);
+      }catch(error){
+        console.error("Failed to fetch exams", error);
+      }
+    }
+    // For now, using static data
+    fetchExams();
+  } , []);
   const handleAddExam = () => {
     if (newExam.name && newExam.type) {
       setExams([...exams, {
@@ -1125,7 +1022,7 @@ function ExamManagement() {
 
         <div className="space-y-4">
           {exams.map((exam) => (
-            <div key={exam.id} className="bg-gray-50 rounded-lg p-4">
+            <div key={exam._id} className="bg-gray-50 rounded-lg p-4">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <h3 className="font-semibold text-lg text-gray-900">{exam.name}</h3>
@@ -1350,68 +1247,8 @@ function ExamManagement() {
 
 // Country Management Component
 function CountryManagement() {
-  const [countries, setCountries] = useState<any[]>([
-    {
-      id: 1,
-      name: "United States",
-      code: "US",
-      continent: "North America",
-      status: "Active",
-      description: "The United States is a leading study destination with world-renowned universities and diverse educational opportunities.",
-      capital: "Washington, D.C.",
-      population: "331 million",
-      currency: "USD ($)",
-      language: "English",
-      flag: "https://upload.wikimedia.org/wikipedia/en/a/a4/Flag_of_the_United_States.svg",
-      universities: "4,000+",
-      internationalStudents: "1 million+"
-    },
-    {
-      id: 2,
-      name: "United Kingdom",
-      code: "UK",
-      continent: "Europe",
-      status: "Active",
-      description: "The UK offers prestigious universities with rich academic traditions and globally recognized degrees.",
-      capital: "London",
-      population: "67 million",
-      currency: "GBP (£)",
-      language: "English",
-      flag: "https://upload.wikimedia.org/wikipedia/en/a/ae/Flag_of_the_United_Kingdom.svg",
-      universities: "160+",
-      internationalStudents: "600,000+"
-    },
-    {
-      id: 3,
-      name: "Canada",
-      code: "CA",
-      continent: "North America",
-      status: "Active",
-      description: "Canada provides high-quality education with affordable tuition and excellent post-study work opportunities.",
-      capital: "Ottawa",
-      population: "38 million",
-      currency: "CAD ($)",
-      language: "English, French",
-      flag: "https://upload.wikimedia.org/wikipedia/commons/d/d9/Flag_of_Canada.svg",
-      universities: "100+",
-      internationalStudents: "800,000+"
-    },
-    {
-      id: 4,
-      name: "Australia",
-      code: "AU",
-      continent: "Oceania",
-      status: "Active",
-      description: "Australia offers world-class education with a focus on research and innovation in a multicultural environment.",
-      capital: "Canberra",
-      population: "26 million",
-      currency: "AUD ($)",
-      language: "English",
-      flag: "https://upload.wikimedia.org/wikipedia/commons/b/b9/Flag_of_Australia.svg",
-      universities: "40+",
-      internationalStudents: "700,000+"
-    },
-  ]);
+  const [countries, setCountries] = useState<any[]>([]);
+  
   const [isAddingCountry, setIsAddingCountry] = useState(false);
   const [newCountry, setNewCountry] = useState({ name: "", code: "", continent: "", description: "" });
   const [editingCountry, setEditingCountry] = useState<number | null>(null);
@@ -1419,7 +1256,26 @@ function CountryManagement() {
   const [editCountryData, setEditCountryData] = useState({ name: "", code: "", continent: "", description: "" });
   const [viewingCountry, setViewingCountry] = useState<any | null>(null);
   const [isViewing, setIsViewing] = useState(false);
+  useEffect(() => {
+    // Fetch countries from API or database
+    const fetchCountries = async () => {
+        const token = getToken();
+  if (!token) {
+    console.error("No auth token found");
+    return;
+  }
+      try{
 
+        const res = await fetch("/api/countries");
+        const data = await res.json();
+        setCountries(data.countries);
+      }catch(error){
+        console.error("Failed to fetch countries", error);
+      }
+    }
+    // For now, using static data
+    fetchCountries();
+  } , []);
   const handleAddCountry = () => {
     if (newCountry.name && newCountry.code) {
       setCountries([...countries, {
@@ -1560,7 +1416,7 @@ function CountryManagement() {
 
         <div className="space-y-4">
           {countries.map((country) => (
-            <div key={country.id} className="bg-gray-50 rounded-lg p-4">
+            <div key={country._id} className="bg-gray-50 rounded-lg p-4">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <h3 className="font-semibold text-lg text-gray-900">{country.name}</h3>

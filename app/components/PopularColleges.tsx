@@ -1,103 +1,82 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-// Countries for MBBS Abroad
-const mbbsCountries = [
-  "Russia",
-  "Georgia",
-  "Kazakhstan",
-  "Kyrgyzstan",
-  "Egypt",
-  "Uzbekistan",
-  "Philippines",
-  "Bangladesh",
-];
+type TabType = "mbbs" | "study";
 
-// Countries for Study Abroad
-const studyCountries = [
-  "USA",
-  "UK",
-  "Canada",
-  "Australia",
-  "Germany",
-  "Ireland",
-];
+type College = {
+  _id: string;
+  name: string;
+  image?: string;
+  college_type?: string;
+};
 
-// MBBS Abroad colleges (Medical colleges)
-const mbbsColleges = [
-  {
-    name: "Omsk State Medical University",
-    image:
-      "https://images.pexels.com/photos/207692/pexels-photo-207692.jpeg",
-  },
-  {
-    name: "Kazan State Medical University",
-    image:
-      "https://images.pexels.com/photos/256490/pexels-photo-256490.jpeg",
-  },
-  {
-    name: "Irkutsk State Medical University",
-    image:
-      "https://images.pexels.com/photos/1595385/pexels-photo-1595385.jpeg",
-  },
-  {
-    name: "North Ossetian State Medical Academy",
-    image:
-      "https://images.pexels.com/photos/2089698/pexels-photo-2089698.jpeg",
-  },
-  {
-    name: "Kemerovo State Medical University",
-    image:
-      "https://images.pexels.com/photos/207684/pexels-photo-207684.jpeg",
-  },
-  {
-    name: "Tambov State University",
-    image:
-      "https://images.pexels.com/photos/210617/pexels-photo-210617.jpeg",
-  },
-];
-
-// Study Abroad colleges (General universities)
-const studyColleges = [
-  {
-    name: "Harvard University",
-    image:
-      "https://images.pexels.com/photos/37347/office-sky-building-work.jpg",
-  },
-  {
-    name: "Stanford University",
-    image:
-      "https://images.pexels.com/photos/325185/pexels-photo-325185.jpeg",
-  },
-  {
-    name: "MIT - Massachusetts Institute of Technology",
-    image:
-      "https://images.pexels.com/photos/256490/pexels-photo-256490.jpeg",
-  },
-  {
-    name: "University of Oxford",
-    image:
-      "https://images.pexels.com/photos/3184298/pexels-photo-3184298.jpeg",
-  },
-  {
-    name: "University of Cambridge",
-    image:
-      "https://images.pexels.com/photos/1595385/pexels-photo-1595385.jpeg",
-  },
-  {
-    name: "ETH Zurich",
-    image:
-      "https://images.pexels.com/photos/207692/pexels-photo-207692.jpeg",
-  },
-];
+// same helper you already use elsewhere
+const getImageSrc = (image?: string) => {
+  if (!image) return "/placeholder.jpg";
+  if (image.startsWith("http")) return image;
+  if (image.startsWith("/")) return image;
+  return `/uploads/${image}`;
+};
 
 export default function PopularColleges() {
-  const [activeTab, setActiveTab] = useState("MBBS Abroad");
+  const [activeTab, setActiveTab] = useState<TabType>("mbbs");
+  const [mbbsColleges, setMbbsColleges] = useState<College[]>([]);
+  const [studyColleges, setStudyColleges] = useState<College[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Determine which countries to display based on active tab
-  const displayedCountries = activeTab === "MBBS Abroad" ? mbbsCountries : studyCountries;
+  useEffect(() => {
+    // 🔒 session cache
+    const cached = sessionStorage.getItem("popular-colleges");
+
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      setMbbsColleges(parsed.mbbs);
+      setStudyColleges(parsed.study);
+      setLoading(false);
+      return;
+    }
+
+    const fetchColleges = async () => {
+      try {
+        const res = await fetch("/api/colleges");
+        const data = await res.json();
+
+        const colleges: College[] = Array.isArray(data.colleges)
+          ? data.colleges
+          : [];
+
+        const mbbs = colleges.filter(
+          (c) => c.college_type?.toLowerCase() === "mbbs abroad"
+        );
+
+        const study = colleges.filter(
+          (c) => c.college_type?.toLowerCase() === "study abroad"
+        );
+
+        setMbbsColleges(mbbs);
+        setStudyColleges(study);
+
+        // 💾 cache
+        sessionStorage.setItem(
+          "popular-colleges",
+          JSON.stringify({ mbbs, study })
+        );
+      } catch (err) {
+        console.error("Failed to fetch colleges", err);
+        setMbbsColleges([]);
+        setStudyColleges([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchColleges();
+  }, []);
+
+  const activeColleges =
+    activeTab === "mbbs" ? mbbsColleges : studyColleges;
 
   return (
     <section className="bg-card py-20">
@@ -109,7 +88,7 @@ export default function PopularColleges() {
 
         {/* Tabs */}
         <div className="mt-6 flex justify-center gap-8 border-b border-border">
-          { ["MBBS Abroad", "Study Abroad"].map((tab) => (
+          {(["mbbs", "study"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -119,43 +98,41 @@ export default function PopularColleges() {
                   : "text-muted-foreground"
               }`}
             >
-              {tab}
+              {tab === "mbbs" ? "MBBS Abroad" : "Study Abroad"}
             </button>
           ))}
         </div>
 
-        {/* Countries */}
-        <div className="mt-10 flex items-center justify-center gap-6 flex-wrap">
-          {displayedCountries.map((country) => (
-            <div
-              key={country}
-              className="px-4 py-2 rounded-full border border-border bg-background text-sm font-medium text-foreground hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"
-            >
-              {country}
-            </div>
-          ))}
-        </div>
-
-        {/* Colleges Grid */}
+        {/* Grid */}
         <div className="mt-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {(activeTab === "MBBS Abroad" ? mbbsColleges : studyColleges).map((college) => (
-            <div
-              key={college.name}
-              className="rounded-xl overflow-hidden bg-white shadow-sm hover:shadow-md transition"
-            >
-              <div className="relative h-40 w-full">
-                <Image
-                  src={college.image}
-                  alt={college.name}
-                  fill
-                  className="object-cover"
-                />
+          {loading ? (
+            <p className="col-span-full text-center text-muted-foreground">
+              Loading colleges...
+            </p>
+          ) : activeColleges.length === 0 ? (
+            <p className="col-span-full text-center text-muted-foreground">
+              No colleges found
+            </p>
+          ) : (
+            activeColleges.slice(0, 8).map((college) => (
+              <div
+                key={college._id}
+                className="rounded-xl overflow-hidden bg-white shadow-sm hover:shadow-md transition"
+              >
+                <div className="relative h-40 w-full">
+                  <Image
+                    src={getImageSrc(college.image)}
+                    alt={college.name}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+                <div className="p-4 text-center text-sm font-medium">
+                  {college.name}
+                </div>
               </div>
-              <div className="p-4 text-center text-sm font-medium">
-                {college.name}
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     </section>

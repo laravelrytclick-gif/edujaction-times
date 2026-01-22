@@ -1,9 +1,21 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Search, ChevronDown, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-
+type Exam = {
+    id: string;
+    name: string;
+    fullName: string;
+    slug: string;
+    type: string;
+    level: string;
+    stream: string;
+    examDate: string;
+    registration: string;
+    results: string;
+    logo: React.ReactNode;
+};
 const ExamPortal = () => {
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
     const [selectedStreams, setSelectedStreams] = useState<string[]>([]);
@@ -13,129 +25,21 @@ const ExamPortal = () => {
     const [categoryExpanded, setCategoryExpanded] = useState(true);
     const [streamExpanded, setStreamExpanded] = useState(true);
     const [levelExpanded, setLevelExpanded] = useState(true);
+    const [Exams, setExams] = useState<Exam[]>([]);
+    useEffect(() => {
+        // Fetch exam data from an API or database
+        const fetchExams = async () => {
+            const response = await fetch('/api/exams');
+            const data = await response.json();
+            setExams(data);
 
-    const exams = [
-        {
-            id: 1,
-            name: 'SLAT',
-            fullName: 'Symbiosis Law Admission Test',
-            logo: '🎓',
-            type: 'Online',
-            level: 'UG',
-            organization: 'Symbiosis International University',
-            stream: 'Law',
-            category: 'Entrance',
-            results: '15 Jan, 2026',
-            examDate: '20 Dec - 28 Dec, 2025',
-            registration: '1 Nov - 15 Dec, 2025',
-            slug: 'slat-exam'
-        },
-        {
-            id: 2,
-            name: 'IBSAT',
-            fullName: 'IBS Aptitude Test',
-            logo: 'IBS®',
-            type: 'Offline',
-            level: 'UG',
-            organization: 'ICFAI Business School',
-            stream: 'Management',
-            category: 'Entrance',
-            results: '20 Jan, 2026',
-            examDate: '27 Dec, 2025',
-            registration: '1 Oct - 20 Dec, 2025',
-            slug: 'ibsat-exam'
-        },
-        {
-            id: 3,
-            name: 'XAT',
-            fullName: 'Xavier Aptitude Test',
-            logo: 'XAT',
-            type: 'Online',
-            level: 'PG',
-            organization: 'XLRI Jamshedpur',
-            stream: 'Management',
-            category: 'Entrance',
-            results: '31 Jan, 2026',
-            examDate: '4 Jan, 2026',
-            registration: '15 Aug - 30 Nov, 2025',
-            slug: 'xat-exam'
-        },
-        {
-            id: 4,
-            name: 'CAT',
-            fullName: 'Common Admission Test',
-            logo: 'CAT',
-            type: 'Online',
-            level: 'PG',
-            organization: 'IIMs',
-            stream: 'Management',
-            category: 'Entrance',
-            results: '19 Dec, 2025',
-            examDate: '30 Nov, 2025',
-            registration: '6 Aug - 20 Sept, 2025',
-            slug: 'cat-exam'
-        },
-        {
-            id: 5,
-            name: 'NMAT by GMAC',
-            fullName: 'Narsee Monjee Management Aptitude Test',
-            logo: 'NMAT',
-            type: 'Online',
-            level: 'PG',
-            organization: 'NMIMS',
-            stream: 'Management',
-            category: 'Entrance',
-            results: '30 Oct, 2025',
-            examDate: '15 Oct, 2025',
-            registration: '1 Sept - 10 Oct, 2025',
-            slug: 'nmat-by-gmac'
-        },
-        {
-            id: 6,
-            name: 'CMAT',
-            fullName: 'Common Management Admission Test',
-            logo: 'CMAT',
-            type: 'Online',
-            level: 'PG',
-            organization: 'NTA',
-            stream: 'Management',
-            category: 'Entrance',
-            results: '15 Feb, 2026',
-            examDate: '20 Jan, 2026',
-            registration: '1 Dec, 2025 - 15 Jan, 2026',
-            slug: 'cmat-exam'
-        },
-        {
-            id: 7,
-            name: 'MAT',
-            fullName: 'Management Aptitude Test',
-            logo: 'MAT',
-            type: 'Online',
-            level: 'PG',
-            organization: 'AIMA',
-            stream: 'Management',
-            category: 'Entrance',
-            results: '25 Feb, 2026',
-            examDate: '10 Feb, 2026',
-            registration: '15 Nov, 2025 - 5 Feb, 2026',
-            slug: 'mat-exam'
-        },
-        {
-            id: 8,
-            name: 'WUD Aptitude Test',
-            fullName: 'Woxsen University Design Aptitude Test',
-            logo: 'WUD',
-            type: 'Online',
-            level: 'UG',
-            organization: 'Woxsen University',
-            stream: 'Design',
-            category: 'Entrance',
-            results: '20 Jan, 2026',
-            examDate: '4 Jan, 2026',
-            registration: '1 Oct - 20 Dec, 2025',
-            slug: 'wud-aptitude-test'
-        }
-    ];
+        };
+        fetchExams();
+    }
+    , []);
+            
+
+  
 
     const categories = { 'Entrance': 8 };
     const streams = { 'Management': 5, 'Law': 1, 'Design': 1 };
@@ -148,13 +52,13 @@ const ExamPortal = () => {
     };
 
     const filteredExams = useMemo(() => {
-        return exams.filter(exam => {
-            const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(exam.category);
+        return Exams.filter(exam => {
+            const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(exam.registration);
             const streamMatch = selectedStreams.length === 0 || selectedStreams.includes(exam.stream);
             const levelMatch = selectedLevels.length === 0 || selectedLevels.includes(exam.level);
             return categoryMatch && streamMatch && levelMatch;
         });
-    }, [selectedCategories, selectedStreams, selectedLevels]);
+    }, [selectedCategories, selectedStreams, selectedLevels, Exams]);
 
     return (
         <div className="min-h-screen bg-background pb-20">
